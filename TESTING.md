@@ -1,30 +1,48 @@
-# Expense API test plan
+# Club Expense Tracker tests
 
-These are proposed checks. Run them in Swagger UI at /docs against an empty test database. Use the routes and request fields shown there. Record the actual status and response for each step. Run the summary checks once the summary routes are integrated.
+## Run the tests
 
-## Follow one expense through the API
+From the repository root with Python 3.12, use a fresh virtual environment. In Windows PowerShell run
 
-Use today's date for each entry. Keep the IDs returned by POST /expenses so the checks work even when IDs do not start at 1.
+```powershell
+py -3.12 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\venv\Scripts\python.exe -m pytest -q -rs
+```
+
+On macOS or Linux use `python3 -m venv venv` and replace the Windows Python path with `venv/bin/python`.
+
+The tests start FastAPI in process. Each test uses a fresh SQLite database in memory. The client fixture redirects the startup engine and request sessions before importing main. No running server or existing expenses.db is needed.
+
+| Files present | Expected result |
+| --- | --- |
+| Validation branch alone | 38 passed, 3 summary checks skipped |
+| With Member 2's member2_summary/summary.py from database-summary | 41 passed |
+
+After both branches land, remove the temporary folder check in main.py and the skip in the summary_client fixture together. A missing router should then fail the build.
+
+## How validation works
+
+1. FastAPI validates the expense ID before calling a route. A malformed ID or one outside SQLite's positive signed integer range returns 422. A valid ID without a matching row returns 404.
+2. For POST and PUT, ExpenseCreate trims text and checks the body. A title and category each need 1–100 characters. Categories are free text. The optional description allows up to 500 characters. Extra fields such as a client-supplied ID are rejected.
+3. Amounts must be positive, with at most ten whole digits and two fractional digits. Decimal validates the input. The existing Float column and numeric responses are unchanged, so the summary tests allow a small rounding tolerance.
+4. Use YYYY-MM-DD through the server's current date. A rejected edit must leave the original row and totals unchanged.
+5. ExpenseResponse reads the saved SQLAlchemy row. Keeping it separate lets clients still read older rows that predate the new input rules.
+
+## Manual integration exercise
+
+Start the application with `python -m uvicorn main:app --reload` in an activated environment, using a disposable database. Open /docs. Record the actual response after each step. Use today's date and keep the returned IDs. Check GET /expenses/ and, when available, GET /summary and GET /summary/categories.
 
 | Action | Expected result | Total (₹) | Food (₹) | Materials (₹) |
 | --- | --- | ---: | ---: | ---: |
-| GET /expenses before starting | Empty list | 0 | 0 | 0 |
-| Add posters for ₹500 under Materials | New ID | 500 | 0 | 500 |
+| Start with an empty list | 200 | 0 | 0 | 0 |
+| POST /expenses/ for posters under Materials | 200 and a new ID | 500 | 0 | 500 |
 | Add snacks for ₹350 under Food | New ID | 850 | 350 | 500 |
 | Add drinks for ₹150 under Food | New ID | 1000 | 500 | 500 |
-| PUT /expenses/{id} for snacks with amount −1 | Reject and keep ₹350 | 1000 | 500 | 500 |
-| Replace snacks with ₹300 of Materials using the same ID | GET by ID shows the new category and amount | 950 | 150 | 800 |
-| DELETE /expenses/{id} for drinks | GET by that ID returns 404 | 800 | 0 | 800 |
+| PUT /expenses/{expense_id} for snacks with amount -1 | 422 and original amount retained | 1000 | 500 | 500 |
+| Replace snacks with ₹300 of Materials using the same ID and all required fields | 200 | 950 | 150 | 800 |
+| DELETE /expenses/{expense_id} for drinks | 200, then 404 on a second delete | 800 | 0 | 800 |
 
-After each action, compare GET /summary and GET /summary/categories with the table. An absent category counts as zero here. Check that the category totals add up to the overall total. Repeat the deletion and expect 404 with no change in spending.
+For the first POST use ₹500. A missing category in the summary counts as zero in this table. The API returns total_expenses and a separate category_expenses list containing category and total. Assert amounts by category name because row order can vary.
 
-## Validation checks
-
-Start with a valid expense. Change one field per request so the cause of each error is clear.
-
-- Omit the title, then try a title containing only spaces.
-- Try amounts of 0, -1 and 1.234. Check that 0.01 succeeds separately.
-- Try an impossible date such as 2025-02-29.
-- GET an expense with a nonnumeric ID, then use a well-formed ID known to be absent. Expect 422 for malformed input and 404 for a missing record.
-
-For each rejected POST, check that the error identifies the field and that the list and total stay unchanged. Agree on category names, date restrictions and rounding rules before automating those checks.
+Try changing just one field per POST. A whitespace-only title, 1.234 as the amount, or 2025-02-29 as the date should return 422 with the field location in detail. Check that rejected requests never change the expense count.
