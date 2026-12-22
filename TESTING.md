@@ -16,10 +16,26 @@ The tests start FastAPI in process. Each test uses a fresh SQLite database in me
 
 | Files present | Expected result |
 | --- | --- |
-| Validation branch alone | 38 passed, 3 summary checks skipped |
-| With Member 2's member2_summary/summary.py from database-summary | 41 passed |
+| Validation branch alone | 41 passed, 3 summary checks skipped |
+| With Member 2's member2_summary/summary.py from database-summary | 44 passed |
 
 After both branches land, remove the temporary folder check in main.py and the skip in the summary_client fixture together. A missing router should then fail the build.
+
+## GitHub Actions and coverage
+
+Push to validation-testing or main, or open or update a pull request targeting main, to run the workflow on a branch that includes it. Open **Actions → API tests and coverage** and select the run. The job uses Python 3.12 on Ubuntu and read-only repository permissions. Check the test step for failures and skips, then read the per-file table in the run summary.
+
+To repeat the checks locally, activate the virtual environment used above and run these commands from the repository root.
+
+```bash
+python -m coverage run -m pytest -q -rs
+python -m coverage report -m
+python -m coverage html
+```
+
+Open htmlcov/index.html to see missed lines highlighted. The first command collects data during the tests. The second reports application line coverage and fails below 95%. The optional third command builds a local report. Coverage counts executed statements. A line can run without every possible input or outcome being tested.
+
+The configuration in pyproject.toml excludes test files and virtual environments. With Member 2's folder absent, the two router registration statements in main.py remain uncovered. After integration, the three summary tests should run automatically. Investigate unexpected skips or missing lines before lowering the threshold.
 
 ## How validation works
 

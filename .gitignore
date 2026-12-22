@@ -4,3 +4,10 @@ __pycache__/
 *.pyc
 expenses.db
 .env
+
+.venv/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage-report.txt
+htmlcov/

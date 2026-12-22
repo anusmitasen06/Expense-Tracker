@@ -183,3 +183,25 @@ def test_small_amounts(summary_client, expense):
         assert response.status_code == 200
     # Storage is Float, so allow only a tiny binary rounding difference.
     check_summary(summary_client, {"Event Materials": 0.30})
+
+
+def test_home(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json() == {"message": "Club Expense Tracker API is running!"}
+
+
+def test_iso_week_date_is_not_a_calendar_date(client, expense):
+    # Python can parse ISO week dates, but the API requires YYYY-MM-DD.
+    result = client.post("/expenses/", json={**expense, "date": "2020-W01-1"})
+    assert result.status_code == 422
+    assert result.json()["detail"][0]["loc"] == ["body", "date"]
+
+
+def test_schema_accepts_python_date(expense):
+    # Internal Python callers can supply a date without converting it to JSON.
+    from schemas import ExpenseCreate
+
+    today = date.today()
+    parsed = ExpenseCreate(**{**expense, "date": today})
+    assert parsed.date == today
