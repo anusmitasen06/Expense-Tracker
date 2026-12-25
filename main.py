@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-
+from member2_summary.summary import router as summary_router
 import models
 from database import engine
 from expenses import router as expenses_router
@@ -13,7 +13,7 @@ app.include_router(
     prefix="/expenses",
     tags=["Expenses"]
 )
-
+app.include_router(summary_router)
 
 @app.get("/")
 def home():
