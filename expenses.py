@@ -1,5 +1,6 @@
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy.orm import Session
 
 import models
@@ -7,6 +8,9 @@ import schemas
 from database import get_db
 
 router = APIRouter()
+
+# Reject invalid IDs before querying SQLite's signed 64-bit integer column.
+ExpenseId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
 # 1. CREATE EXPENSE
@@ -33,7 +37,7 @@ def get_expenses(db: Session = Depends(get_db)):
 # 3. GET ONE EXPENSE
 @router.get("/{expense_id}", response_model=schemas.ExpenseResponse)
 def get_expense(
-    expense_id: int,
+    expense_id: ExpenseId,
     db: Session = Depends(get_db)
 ):
     expense = db.query(models.Expense).filter(
@@ -52,7 +56,7 @@ def get_expense(
 # 4. UPDATE EXPENSE
 @router.put("/{expense_id}", response_model=schemas.ExpenseResponse)
 def update_expense(
-    expense_id: int,
+    expense_id: ExpenseId,
     updated_data: schemas.ExpenseCreate,
     db: Session = Depends(get_db)
 ):
@@ -78,7 +82,7 @@ def update_expense(
 # 5. DELETE EXPENSE
 @router.delete("/{expense_id}")
 def delete_expense(
-    expense_id: int,
+    expense_id: ExpenseId,
     db: Session = Depends(get_db)
 ):
     expense = db.query(models.Expense).filter(

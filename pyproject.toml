@@ -1,0 +1,13 @@
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "test_*.py",
+    "tests/*",
+    "venv/*",
+    ".venv/*",
+]
+
+[tool.coverage.report]
+precision = 2
+fail_under = 95
+show_missing = true

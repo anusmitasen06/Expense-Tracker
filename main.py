@@ -1,3 +1,5 @@
+from importlib.util import find_spec
+
 from fastapi import FastAPI
 from member2_summary.summary import router as summary_router
 import models
@@ -13,7 +15,14 @@ app.include_router(
     prefix="/expenses",
     tags=["Expenses"]
 )
-app.include_router(summary_router)
+
+# Member 2's folder arrives with the database-summary branch.
+# Once both branches merge, the import and registration can be unconditional.
+if find_spec("member2_summary") is not None:
+    from member2_summary.summary import router as summary_router
+
+    app.include_router(summary_router, tags=["Summary"])
+
 
 @app.get("/")
 def home():
