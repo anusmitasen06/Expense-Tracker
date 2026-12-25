@@ -1,7 +1,7 @@
 from importlib.util import find_spec
 
 from fastapi import FastAPI
-
+from member2_summary.summary import router as summary_router
 import models
 from database import engine
 from expenses import router as expenses_router
